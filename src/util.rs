@@ -42,8 +42,11 @@ pub fn build_rigid(frame: &str, link_name: &str, urdf: &Robot, meshes: &mut URDF
 
     if let Some(link_meshes) = meshes.meshes.remove(link_name) {
         for (mesh, iso, color) in link_meshes.into_iter() {
+            // Display only: the feet and base collide through the contact
+            // points added below, as they did before the engine had a flag
+            // for this.
             body.visual
-                .push((Visual::RigidMesh(mesh), iso, Some(color), None));
+                .push((Visual::RigidMesh(mesh), iso, Some(color), None, false));
         }
     }
     body
