@@ -1,7 +1,10 @@
 import { createSesame } from "sesame";
 import { Simulator } from "gorilla-physics-ui";
+import type { SimulatorHybrid } from "chimpanzee-ui";
 
 let _simulator: Simulator | null = null;
+let setReady!: (sim: Simulator) => void;
+const simulatorReady = new Promise<Simulator>((resolve) => (setReady = resolve));
 
 export function initSimulator() {
   let interfaceSimulator = null;
@@ -36,21 +39,26 @@ export function initSimulator() {
 
 function setSimulator(sim: Simulator) {
   _simulator = sim;
+  setReady(sim);
 }
 
 export function getSimulator(): Simulator | null {
   return _simulator;
 }
 
-/// Reset the simulator and controller
-export function reset_simulator(ino_bin: Uint8Array, symbols: string) {
-  let simulator = getSimulator();
-  simulator.hybrid.reset();
-
-  // Initial pose
-  let targets = [135, 45, 45, 135, 0, 180, 0, 180];
+// The pose the robot powers on in
+export function setPowerOnPose(hybrid: SimulatorHybrid) {
+  const targets = [135, 45, 45, 135, 0, 180, 0, 180];
   for (let i = 0; i < targets.length; i++) {
-    simulator.hybrid.set_joint_q(i + 1, targets[i] * (Math.PI / 180)); // skip first floating joint
+    hybrid.set_joint_q?.(i + 1, targets[i] * (Math.PI / 180)); // skip first floating joint
   }
+}
+
+/// Reset the simulator and run a freshly compiled sketch, once the simulator
+/// has loaded: a compile can finish before it has
+export async function reset_simulator(ino_bin: Uint8Array, symbols: string) {
+  const simulator = await simulatorReady;
+  simulator.hybrid.reset();
+  setPowerOnPose(simulator.hybrid);
   simulator.hybrid.reboot_esp32_controller(0, ino_bin, symbols);
 }
